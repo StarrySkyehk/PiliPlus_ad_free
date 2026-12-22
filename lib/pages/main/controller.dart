@@ -20,6 +20,7 @@ import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/update.dart';
+import 'package:PiliPlus/utils/vip_exp.dart';
 import 'package:collection/collection.dart';
 import 'package:easy_debounce/easy_throttle.dart';
 import 'package:get/get.dart';
@@ -76,6 +77,7 @@ class MainController extends GetxController
     if (Pref.autoUpdate) {
       Update.checkUpdate();
     }
+    checkVipExp();
 
     setNavBarConfig();
 
@@ -352,11 +354,18 @@ class MainController extends GetxController
     super.onClose();
   }
 
+  void checkVipExp() {
+    if (accountService.isLogin.value) {
+      VipExpHelper.autoClaim();
+    }
+  }
+
   @override
   void onChangeAccount(bool isLogin) {
     if (isLogin) {
       queryUnreadMsg();
       getUnreadDynamic();
+      VipExpHelper.autoClaim();
     } else {
       setDynCount();
     }

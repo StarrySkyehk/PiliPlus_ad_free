@@ -18,6 +18,7 @@ import 'package:PiliPlus/utils/extension/nested_scroll_ext.dart';
 import 'package:PiliPlus/utils/request_utils.dart';
 import 'package:PiliPlus/utils/share_utils.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:PiliPlus/utils/vip_exp.dart';
 import 'package:extended_nested_scroll_view/extended_nested_scroll_view.dart'
     show ExtendedNestedScrollViewState;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -292,10 +293,17 @@ class MemberController extends CommonDataController<SpaceData, SpaceData?>
 
   Future<void> vipExpAdd() async {
     final res = await UserHttp.vipExpAdd();
-    if (res.isSuccess) {
-      SmartDialog.showToast('领取成功');
-    } else {
-      res.toast();
+    switch (res) {
+      case Success():
+        await VipExpHelper.markClaimedToday();
+        SmartDialog.showToast('领取成功');
+      case Error(:final code, :final errMsg):
+        if (VipExpHelper.isAlreadyClaimedError(code, errMsg)) {
+          await VipExpHelper.markClaimedToday();
+        }
+        res.toast();
+      case Loading():
+        break;
     }
   }
 }

@@ -459,11 +459,16 @@ abstract final class UserHttp {
         'csrf': Accounts.main.csrf,
       },
     );
-    if (res.data['code'] == 0) {
-      return const Success(null);
-    } else {
-      return Error(res.data['message']);
+    if (res.data case final Map data) {
+      if (data['code'] == 0) {
+        return const Success(null);
+      }
+      return Error(
+        data['message']?.toString(),
+        code: (data['code'] as num?)?.toInt(),
+      );
     }
+    return Error(res.data?.toString());
   }
 
   static Future<LoadingState<CoinLogData>> coinLog() async {

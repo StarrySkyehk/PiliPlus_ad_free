@@ -83,6 +83,13 @@ List<SettingsModel> get extraSettings => [
         .whenComplete(setState),
   ),
   const SwitchModel(
+    title: '自动领取大会员经验',
+    subtitle: '打开应用时自动领取每日大会员经验（仅大会员账号生效，每日一次）',
+    leading: Icon(Icons.upcoming_outlined),
+    setKey: SettingBoxKey.autoVipExpAdd,
+    defaultVal: true,
+  ),
+  const SwitchModel(
     title: '禁用 SSL 证书验证',
     subtitle: '谨慎开启，禁用容易受到中间人攻击',
     leading: Icon(Icons.security),

@@ -258,7 +258,8 @@ abstract final class SettingBoxKey {
       liveCdnUrl = 'liveCdnUrl',
       saveReply = 'saveReply',
       appFont = 'appFont',
-      foldDepth = 'foldDepth';
+      foldDepth = 'foldDepth',
+      autoVipExpAdd = 'autoVipExpAdd';
 }
 
 abstract final class LocalCacheKey {
@@ -266,7 +267,8 @@ abstract final class LocalCacheKey {
       blackMids = 'blackMids',
       danmakuFilterRules = 'danmakuFilterRules',
       mixinKey = 'mixinKey',
-      timeStamp = 'timeStamp';
+      timeStamp = 'timeStamp',
+      lastVipExpAddDate = 'lastVipExpAddDate';
 }
 
 abstract final class VideoBoxKey {
