@@ -21,20 +21,25 @@ class SegmentItemModel {
     this.votes,
   });
 
-  factory SegmentItemModel.fromJson(Map<String, dynamic> json) =>
-      SegmentItemModel(
-        cid: json["cid"],
-        category: json["category"],
-        actionType: json["actionType"],
-        segment: (json["segment"] as List)
-            .map((e) => ((e as num) * 1000).round())
-            .toList(),
-        uuid: json["UUID"],
-        videoDuration: json["videoDuration"] == null
-            ? null
-            : (json["videoDuration"] as num) * 1000,
-        votes: json["votes"],
-      );
+  factory SegmentItemModel.fromJson(Map<String, dynamic> json) {
+    final rawSegment = (json["segment"] as List)
+        .map((e) => ((e as num) * 1000).round())
+        .toList();
+    if (rawSegment.length == 1) {
+      rawSegment.add(rawSegment[0]);
+    }
+    return SegmentItemModel(
+      cid: json["cid"]?.toString(),
+      category: json["category"] as String,
+      actionType: json["actionType"] as String?,
+      segment: rawSegment,
+      uuid: (json["UUID"] as String?) ?? '',
+      videoDuration: json["videoDuration"] == null
+          ? null
+          : (json["videoDuration"] as num) * 1000,
+      votes: (json["votes"] as num?)?.toInt(),
+    );
+  }
 
   factory SegmentItemModel.fromPgcJson(
     Map<String, dynamic> json,

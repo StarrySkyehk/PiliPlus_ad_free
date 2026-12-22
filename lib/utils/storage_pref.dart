@@ -117,7 +117,14 @@ abstract final class Pref {
     final list = _setting.get(SettingBoxKey.blockSettings) as List?;
     if (list == null || list.length > SegmentType.values.length) {
       return SegmentType.values
-          .map((i) => Pair(first: i, second: SkipType.skipOnce))
+          .map(
+            (i) => Pair(
+              first: i,
+              second: i == SegmentType.aigc
+                  ? SkipType.showOnly
+                  : SkipType.skipOnce,
+            ),
+          )
           .toList();
     }
     return SegmentType.values
@@ -126,6 +133,8 @@ abstract final class Pref {
             first: item,
             second: item.index < list.length
                 ? .values[list[item.index]]
+                : item == SegmentType.aigc
+                ? .showOnly
                 : .skipOnce,
           ),
         )
@@ -134,11 +143,14 @@ abstract final class Pref {
 
   static List<Color> get blockColor {
     final list = _setting.get(SettingBoxKey.blockColor) as List?;
-    if (list == null || list.length != SegmentType.values.length) {
+    if (list == null || list.length > SegmentType.values.length) {
       return SegmentType.values.map((i) => i.color).toList();
     }
     return SegmentType.values.map(
       (item) {
+        if (item.index >= list.length) {
+          return item.color;
+        }
         final String e = list[item.index];
         final color = e.isNotEmpty ? int.tryParse('FF$e', radix: 16) : null;
         return color != null ? Color(color) : item.color;

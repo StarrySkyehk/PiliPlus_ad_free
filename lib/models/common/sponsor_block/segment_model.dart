@@ -8,39 +8,62 @@ class SegmentModel implements Comparable<SegmentModel> {
   SegmentModel({
     required this.uuid,
     required this.segmentType,
+    String? rawCategory,
     required this.segment,
     required this.skipType,
-  });
+  }) : rawCategory = rawCategory ?? segmentType.name;
+
   final String uuid;
   final SegmentType segmentType;
+  final String rawCategory;
   final (int, int) segment;
   final SkipType skipType;
   bool hasSkipped = false;
 
-  factory SegmentModel.fromItemModel(
+  String get title => SegmentType.formatCategoryTitle(rawCategory);
+  String get shortTitle => SegmentType.formatCategoryShortTitle(rawCategory);
+
+  static SegmentModel? tryFromItemModel(
     SegmentItemModel model,
     BlockConfigMixin? config,
   ) {
-    final segmentType = SegmentType.values.byName(model.category);
-    final segment = (model.segment[0], model.segment[1]);
+    final segmentType = SegmentType.tryFromCategory(model.category);
+    if (segmentType == null || model.segment.isEmpty) return null;
+    final start = model.segment[0];
+    final end = model.segment.length > 1 ? model.segment[1] : start;
+    if (end < start) return null;
+    final segment = (start, end);
+    final isFull =
+        model.actionType == 'full' || segmentType == SegmentType.aigc;
     SkipType skipType;
     if (config != null) {
       skipType = config.blockSettings[segmentType.index].second;
-      if (skipType != SkipType.showOnly) {
-        if (segment.isEq || segment.length < config.blockLimit) {
-          skipType = SkipType.showOnly;
-        }
+      if (skipType != SkipType.showOnly &&
+          (isFull || segment.isEq || segment.length < config.blockLimit)) {
+        skipType = SkipType.showOnly;
       }
     } else {
-      skipType = Pref.pgcSkipType;
+      skipType = isFull ? SkipType.showOnly : Pref.pgcSkipType;
     }
 
     return SegmentModel(
       uuid: model.uuid,
       segmentType: segmentType,
+      rawCategory: model.category,
       segment: segment,
       skipType: skipType,
     );
+  }
+
+  factory SegmentModel.fromItemModel(
+    SegmentItemModel model,
+    BlockConfigMixin? config,
+  ) {
+    final parsed = tryFromItemModel(model, config);
+    if (parsed == null) {
+      throw ArgumentError('Unsupported segment category: ${model.category}');
+    }
+    return parsed;
   }
 
   @override
