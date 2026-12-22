@@ -117,7 +117,14 @@ abstract final class Pref {
     final list = _setting.get(SettingBoxKey.blockSettings) as List?;
     if (list == null || list.length > SegmentType.values.length) {
       return SegmentType.values
-          .map((i) => Pair(first: i, second: SkipType.skipOnce))
+          .map(
+            (i) => Pair(
+              first: i,
+              second: i == SegmentType.aigc
+                  ? SkipType.showOnly
+                  : SkipType.skipOnce,
+            ),
+          )
           .toList();
     }
     return SegmentType.values
@@ -126,6 +133,8 @@ abstract final class Pref {
             first: item,
             second: item.index < list.length
                 ? .values[list[item.index]]
+                : item == SegmentType.aigc
+                ? .showOnly
                 : .skipOnce,
           ),
         )
@@ -134,11 +143,14 @@ abstract final class Pref {
 
   static List<Color> get blockColor {
     final list = _setting.get(SettingBoxKey.blockColor) as List?;
-    if (list == null || list.length != SegmentType.values.length) {
+    if (list == null || list.length > SegmentType.values.length) {
       return SegmentType.values.map((i) => i.color).toList();
     }
     return SegmentType.values.map(
       (item) {
+        if (item.index >= list.length) {
+          return item.color;
+        }
         final String e = list[item.index];
         final color = e.isNotEmpty ? int.tryParse('FF$e', radix: 16) : null;
         return color != null ? Color(color) : item.color;
@@ -795,6 +807,29 @@ abstract final class Pref {
 
   static bool get enableSponsorBlock =>
       _setting.get(SettingBoxKey.enableSponsorBlock, defaultValue: false);
+
+  static bool get autoVipExpAdd =>
+      _setting.get(SettingBoxKey.autoVipExpAdd, defaultValue: true);
+
+  static String? getLastVipExpAddDate(int mid) {
+    final map = _localCache.get(LocalCacheKey.lastVipExpAddDate);
+    if (map is Map) {
+      final value = map[mid.toString()];
+      if (value is String) return value;
+    }
+    return null;
+  }
+
+  static Future<void> setLastVipExpAddDate(int mid, String date) {
+    final existing = _localCache.get(LocalCacheKey.lastVipExpAddDate);
+    final updated = <String, String>{
+      if (existing is Map)
+        for (final entry in existing.entries)
+          entry.key.toString(): entry.value.toString(),
+      mid.toString(): date,
+    };
+    return _localCache.put(LocalCacheKey.lastVipExpAddDate, updated);
+  }
 
   static bool get enableHA =>
       _setting.get(SettingBoxKey.enableHA, defaultValue: true);

@@ -134,43 +134,41 @@ mixin BlockMixin on GetxController {
 
     if (list.isNotEmpty) {
       try {
-        final duration = list.first.videoDuration ?? timeLength!;
+        final duration = list.first.videoDuration ?? timeLength;
         // segmentList
-        _segmentList.addAll(
-          list
-              .where(
-                (item) =>
-                    blockConfig.enableList.contains(item.category) &&
-                    item.segment[1] >= item.segment[0],
-              )
-              .map(
-                (item) {
-                  final segmentModel = SegmentModel.fromItemModel(
-                    item,
-                    isBlock ? blockConfig : null,
-                  );
-                  if (segmentModel.segment == const (0, 0)) {
-                    videoLabel?.value +=
-                        '${videoLabel!.value.isNotEmpty ? '/' : ''}${segmentModel.segmentType.title}';
-                  }
-
-                  return segmentModel;
-                },
-              ),
-        );
+        for (final item in list) {
+          final segmentModel = SegmentModel.tryFromItemModel(
+            item,
+            isBlock ? blockConfig : null,
+          );
+          if (segmentModel == null ||
+              !blockConfig.enableList.contains(segmentModel.segmentType.name)) {
+            continue;
+          }
+          if (segmentModel.segment == const (0, 0) && videoLabel != null) {
+            final label = segmentModel.title;
+            final current = videoLabel!.value;
+            if (!current.split('/').contains(label)) {
+              videoLabel!.value = current.isEmpty ? label : '$current/$label';
+            }
+          }
+          _segmentList.add(segmentModel);
+        }
 
         // _segmentProgressList
-        segmentProgressList.addAll(
-          _segmentList.map((e) {
-            double start = (e.segment.$1 / duration).clamp(0.0, 1.0);
-            double end = (e.segment.$2 / duration).clamp(0.0, 1.0);
-            return Segment(
-              start: start,
-              end: end,
-              color: blockConfig._getColor(e.segmentType),
-            );
-          }),
-        );
+        if (duration != null && duration > 0) {
+          segmentProgressList.addAll(
+            _segmentList.map((e) {
+              double start = (e.segment.$1 / duration).clamp(0.0, 1.0);
+              double end = (e.segment.$2 / duration).clamp(0.0, 1.0);
+              return Segment(
+                start: start,
+                end: end,
+                color: blockConfig._getColor(e.segmentType),
+              );
+            }),
+          );
+        }
 
         if (_blockListener == null && (autoPlay || preInitPlayer)) {
           initSkip();
@@ -225,7 +223,7 @@ mixin BlockMixin on GetxController {
 
   void _skipToast(SegmentModel item) {
     if (autoPlay && Pref.blockToast) {
-      _showBlockToast('已跳过${item.segmentType.shortTitle}片段');
+      _showBlockToast('已跳过${item.shortTitle}片段');
     }
     if (isBlock && Pref.blockTrack) {
       SponsorBlock.viewedVideoSponsorTime(item.uuid);
@@ -238,12 +236,12 @@ mixin BlockMixin on GetxController {
       if (isSkip) {
         _skipToast(item);
       } else {
-        _showBlockToast('已跳至${item.segmentType.shortTitle}');
+        _showBlockToast('已跳至${item.shortTitle}');
       }
     } catch (e) {
       if (kDebugMode) debugPrint('failed to skip: $e');
       if (isSkip) {
-        _showBlockToast('${item.segmentType.shortTitle}片段跳过失败');
+        _showBlockToast('${item.shortTitle}片段跳过失败');
       } else {
         _showBlockToast('跳转失败');
       }
@@ -377,7 +375,7 @@ mixin BlockMixin on GetxController {
                         style: const TextStyle(fontSize: 14, height: 1),
                       ),
                       TextSpan(
-                        text: ' ${item.segmentType.title}',
+                        text: ' ${item.title}',
                         style: const TextStyle(fontSize: 14, height: 1),
                       ),
                     ],

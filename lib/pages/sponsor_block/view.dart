@@ -6,6 +6,7 @@ import 'package:PiliPlus/http/sponsor_block.dart';
 import 'package:PiliPlus/http/sponsor_block_api.dart';
 import 'package:PiliPlus/models/common/sponsor_block/segment_type.dart';
 import 'package:PiliPlus/models/common/sponsor_block/skip_type.dart';
+import 'package:PiliPlus/models_new/sponsor_block/server_node.dart';
 import 'package:PiliPlus/models_new/sponsor_block/user_info.dart';
 import 'package:PiliPlus/pages/setting/slide_color_picker.dart';
 import 'package:PiliPlus/utils/filtering_text.dart';
@@ -304,6 +305,146 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
     },
   );
 
+  void _applyServer(String url) {
+    final normalized = SponsorBlockServerNode.normalizeUrl(url);
+    if (normalized.isEmpty || normalized == SponsorBlockApi.server) {
+      _blockServer = SponsorBlockApi.server;
+      setting.delete(SettingBoxKey.blockServer);
+    } else {
+      _blockServer = normalized;
+      setting.put(SettingBoxKey.blockServer, _blockServer);
+    }
+    _checkServerStatus();
+    _getUserInfo();
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  Future<void> _showOfficialServersDialog(
+    BuildContext context,
+    ThemeData theme,
+    TextStyle titleStyle,
+  ) async {
+    final nodesRx = RxList<SponsorBlockServerNode>(
+      SponsorBlockServerNode.defaultNodes,
+    );
+    final loadingRx = true.obs;
+    final errorRx = RxnString();
+
+    SponsorBlock.fetchServerList().then((res) {
+      if (res case Success(:final response)) {
+        nodesRx.assignAll(response);
+        errorRx.value = null;
+      } else {
+        errorRx.value = '拉取节点列表失败，已显示默认节点';
+      }
+      loadingRx.value = false;
+    });
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Row(
+          children: [
+            Expanded(child: Text('官方节点列表', style: titleStyle)),
+            Obx(
+              () => loadingRx.value
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const SizedBox.shrink(),
+            ),
+          ],
+        ),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: Obx(
+            () => Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (errorRx.value != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      errorRx.value!,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: theme.colorScheme.outline,
+                      ),
+                    ),
+                  ),
+                Flexible(
+                  child: ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: nodesRx.length,
+                    itemBuilder: (_, index) {
+                      final node = nodesRx[index];
+                      final selected =
+                          SponsorBlockServerNode.normalizeUrl(_blockServer) ==
+                          node.url;
+                      return ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(
+                          node.url,
+                          style: const TextStyle(fontSize: 13),
+                        ),
+                        subtitle: Text(
+                          node.displayMeta,
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: theme.colorScheme.outline,
+                          ),
+                        ),
+                        trailing: selected
+                            ? Icon(
+                                Icons.check,
+                                size: 18,
+                                color: theme.colorScheme.primary,
+                              )
+                            : null,
+                        onTap: () {
+                          Get.back();
+                          _applyServer(node.url);
+                        },
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: Get.back,
+            child: const Text('关闭'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _officialServerListItem(
+    ThemeData theme,
+    TextStyle titleStyle,
+    TextStyle subTitleStyle,
+  ) => Builder(
+    builder: (context) => ListTile(
+      dense: true,
+      onTap: () => _showOfficialServersDialog(context, theme, titleStyle),
+      title: Text('选择官方节点', style: titleStyle),
+      subtitle: Text(
+        '从 BiliFlashDrop 官方列表切换主节点或镜像节点',
+        style: subTitleStyle,
+      ),
+    ),
+  );
+
   Widget _blockServerItem(
     ThemeData theme,
     TextStyle titleStyle,
@@ -327,11 +468,7 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
                 TextButton(
                   onPressed: () {
                     Get.back();
-                    _blockServer = SponsorBlockApi.server;
-                    setting.delete(SettingBoxKey.blockServer);
-                    _checkServerStatus();
-                    _getUserInfo();
-                    (context as Element).markNeedsBuild();
+                    _applyServer(SponsorBlockApi.server);
                   },
                   child: const Text('重置'),
                 ),
@@ -344,12 +481,15 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
                 ),
                 TextButton(
                   onPressed: () {
+                    final normalized = SponsorBlockServerNode.normalizeUrl(
+                      _textController.text,
+                    );
+                    if (!SponsorBlockServerNode.isValidServerUrl(normalized)) {
+                      SmartDialog.showToast('请输入有效的 http(s) 服务器地址');
+                      return;
+                    }
                     Get.back();
-                    _blockServer = _textController.text;
-                    setting.put(SettingBoxKey.blockServer, _blockServer);
-                    _checkServerStatus();
-                    _getUserInfo();
-                    (context as Element).markNeedsBuild();
+                    _applyServer(normalized);
                   },
                   child: const Text('确定'),
                 ),
@@ -507,6 +647,10 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
           sliverDivider,
           SliverToBoxAdapter(
             child: _blockServerItem(theme, titleStyle, subTitleStyle),
+          ),
+          sliverDivider,
+          SliverToBoxAdapter(
+            child: _officialServerListItem(theme, titleStyle, subTitleStyle),
           ),
           dividerL,
           SliverToBoxAdapter(child: _aboutItem(titleStyle, subTitleStyle)),

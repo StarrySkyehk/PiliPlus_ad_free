@@ -112,9 +112,16 @@ enum SegmentType {
     Color(0xFFe53935),
     [ActionType.mute],
   ),
+  aigc(
+    'AIGC内容',
+    'AIGC',
+    '仅用于对整个视频进行标记。适用于配音、文案或画面由 AI 生成的视频，不用于标记视频中的片段。',
+    Color(0xFF7c4dff),
+    [ActionType.full],
+  ),
   ;
 
-  /// from https://github.com/hanydd/BilibiliSponsorBlock/blob/master/public/_locales/zh_CN/messages.json
+  /// from https://github.com/BilibiliSponsorBlock/plugin/blob/master/public/_locales/zh_CN/messages.json
   final String title;
   final String shortTitle;
   final String description;
@@ -128,6 +135,55 @@ enum SegmentType {
     this.color,
     this.toActionType,
   );
+
+  /// BiliFlashDrop `categoryGroups`: `aigc` sub-categories share the `aigc` setting.
+  static const Map<String, String> _aigcSubTitles = {
+    'voiceover': '配音',
+    'script': '文案',
+    'video': '视频',
+    'overall': '整体',
+  };
+
+  /// Category identifier used when submitting or voting against the server.
+  String get submitCategory => this == aigc ? 'aigc_overall' : name;
+
+  /// Resolves a server category string (including grouped IDs like `aigc_voiceover`).
+  /// Returns `null` for unknown categories so future server additions never crash.
+  static SegmentType? tryFromCategory(String category) {
+    if (category.startsWith('aigc_')) {
+      final sub = category.substring(5);
+      if (_aigcSubTitles.containsKey(sub)) {
+        return aigc;
+      }
+      return null;
+    }
+    for (final value in values) {
+      if (value.name == category) return value;
+    }
+    return null;
+  }
+
+  /// Formats full display name for a raw server category (e.g. `AIGC内容 · 配音`).
+  static String formatCategoryTitle(String category) {
+    final type = tryFromCategory(category);
+    if (type == null) return category;
+    if (type == aigc && category.startsWith('aigc_')) {
+      final subTitle = _aigcSubTitles[category.substring(5)];
+      if (subTitle != null) return '${type.title} · $subTitle';
+    }
+    return type.title;
+  }
+
+  /// Formats short display name for a raw server category (e.g. `AIGC · 配音`).
+  static String formatCategoryShortTitle(String category) {
+    final type = tryFromCategory(category);
+    if (type == null) return category;
+    if (type == aigc && category.startsWith('aigc_')) {
+      final subTitle = _aigcSubTitles[category.substring(5)];
+      if (subTitle != null) return '${type.shortTitle} · $subTitle';
+    }
+    return type.shortTitle;
+  }
 }
 
 // List<SegmentType> _actionType2SegmentType(ActionType actionType) {
